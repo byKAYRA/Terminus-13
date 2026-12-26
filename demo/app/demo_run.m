@@ -145,6 +145,9 @@ void RemoteCallRun(void (^phase)(DemoPhase))
             target == RCDemoTargetX1Phone24A446;
         BOOL passed = x1RemoteCall ? RunDuo(report) :
             RunLegacy(info, report);
+        if (!passed) {
+            krw_deinit();
+        }
         report(passed ? DemoPhaseDone : DemoPhaseFailed);
     });
 }

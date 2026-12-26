@@ -863,6 +863,28 @@ static int rc_proc_comm_check(uint64_t proc, const char *name)
     return 1;
 }
 
+static pid_t rc_sysctl_pid_for_name(const char *name)
+{
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0};
+    size_t size = 0;
+    if (sysctl(mib, 4, NULL, &size, NULL, 0) != 0 || size == 0) return -1;
+    struct kinfo_proc *procs = malloc(size);
+    if (!procs) return -1;
+    pid_t found = -1;
+    if (sysctl(mib, 4, procs, &size, NULL, 0) == 0) {
+        size_t count = size / sizeof(struct kinfo_proc);
+        for (size_t i = 0; i < count; i++) {
+            if (strncmp(procs[i].kp_proc.p_comm, name,
+                        sizeof(procs[i].kp_proc.p_comm)) == 0) {
+                found = procs[i].kp_proc.p_pid;
+                break;
+            }
+        }
+    }
+    free(procs);
+    return found;
+}
+
 static uint64_t rc_proc_by_name_once(const char *name)
 {
     uint64_t allproc = ksymbol(allproc);
@@ -877,20 +899,25 @@ static uint64_t rc_proc_by_name_once(const char *name)
         NSLog(@"[rc] allproc=%#llx slide=%#llx static_allproc=%#llx",
               allproc, slide, allproc - slide);
     }
+    pid_t wantPid = rc_sysctl_pid_for_name(name);
+    uint64_t pidOff = koffsetof(proc, pid) ? koffsetof(proc, pid) : 0x60;
     uint64_t cur = kread_ptr(allproc);
     for (int i = 0; cur && i < 2048; i++) {
-        int match = -1;
-        // Single reads fail transiently (one failed model load used to end
-        // the walk after ~50 procs); retry the name and the list pointer a
-        // few times before giving up on that particular read.
-        for (int t = 0; t < 3 && match < 0; t++) {
-            match = rc_proc_comm_check(cur, name);
-            if (match < 0) usleep(50000);
+        if (!rc_kptr_ok(cur)) break;
+        if (wantPid > 0) {
+            uint32_t pid = rc32_safe(cur + pidOff);
+            if ((pid_t)pid == wantPid) return cur;
+        } else {
+            int match = -1;
+            for (int t = 0; t < 3 && match < 0; t++) {
+                match = rc_proc_comm_check(cur, name);
+                if (match < 0) usleep(50000);
+            }
+            if (match == 1) return cur;
         }
-        if (match == 1) return cur;
         uint64_t next = 0;
         for (int t = 0; t < 3 && !next; t++) {
-            next = kread64(cur);
+            next = kread_ptr(cur);
             if (!next) usleep(50000);
         }
         if (!next || next == cur || next == allproc) break;
