@@ -74,22 +74,32 @@ static BOOL RunLegacy(KRWInfo info, void (^report)(DemoPhase))
 {
     rc_compat_init(info.kernelSlide);
 
-    NSString *error = nil;
-    if (!RCBulkSessionBegin(&error)) {
-        DemoLog([NSString stringWithFormat:
-            @"bulk session begin failed; reboot before retrying: %@", error]);
-        return NO;
+    BOOL stableSocket = info.primitiveReadSize == sizeof(uint64_t) &&
+                        info.sourceGuardSize == 0;
+    if (!stableSocket) {
+        NSString *error = nil;
+        if (!RCBulkSessionAdmit(&error)) {
+            DemoLog(error);
+            return NO;
+        }
+        if (!RCBulkSessionBegin(&error)) {
+            DemoLog([NSString stringWithFormat:
+                @"bulk session begin failed; reboot before retrying: %@", error]);
+            return NO;
+        }
     }
 
     int status = rc_run(^(NSInteger stage) {
         ReportRemoteCallStage(report, stage);
     });
 
-    NSString *endError = nil;
-    if (!RCBulkSessionEnd(&endError)) {
-        DemoLog([NSString stringWithFormat:
-            @"bulk session end failed; reboot before retrying: %@", endError]);
-        return NO;
+    if (!stableSocket) {
+        NSString *endError = nil;
+        if (!RCBulkSessionEnd(&endError)) {
+            DemoLog([NSString stringWithFormat:
+                @"bulk session end failed; reboot before retrying: %@", endError]);
+            return NO;
+        }
     }
     if (status != 0) {
         DemoLog([NSString stringWithFormat:@"RemoteCall failed: %d", status]);
@@ -110,15 +120,6 @@ void RemoteCallRun(void (^phase)(DemoPhase))
                 machine, build]);
             report(DemoPhaseFailed);
             return;
-        }
-
-        if (target == RCDemoTargetLegacy24B156) {
-            NSString *error = nil;
-            if (!RCBulkSessionAdmit(&error)) {
-                DemoLog(error);
-                report(DemoPhaseFailed);
-                return;
-            }
         }
 
         report(DemoPhaseKASLR);
