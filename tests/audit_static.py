@@ -78,6 +78,8 @@ def main() -> None:
     assert "return UsesH12NativeReadCarrier(_profile);" in engine
     assert '#import "kaslr_slide.h"' in engine
     assert "kslide_resolve(" in engine
+    assert "sourceSubtype != 11" in engine
+    assert "exactCallerProcedureLowPlane" in engine
     assert "https://x.com/ecc521" in readme
     assert "ecdsa521" not in readme
     assert "https://github.com/alfiecg24/libgrabkernel2" in readme

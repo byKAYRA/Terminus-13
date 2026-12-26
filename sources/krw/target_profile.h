@@ -57,6 +57,11 @@ typedef struct {
     size_t zeroTemplateSize;
     const char *zeroTemplateSHA256;
     uint32_t zeroMapCount;
+    // Low output plane used by write64_exact to reload the caller's procedure
+    // pointer. Zero keeps the legacy derivation: 163 for the two-map H18
+    // carrier, 165 otherwise. Some builds pair the H18 zero carrier with the
+    // 165 slot (main-sp+0xe0) and record it here explicitly.
+    uint32_t exactCallerProcedureLowPlane;
 } KRWTargetProfile;
 
 FOUNDATION_EXPORT const KRWTargetProfile *_Nullable
