@@ -71,5 +71,22 @@ workflows:
           cp -R "$APP_PATH" Payload/Terminus.app
           zip -qry Terminus-unsigned.ipa Payload
 
+      - name: Package Demo-unsigned.ipa
+        script: |
+          set -euo pipefail
+          DEMO_APP_PATH="demo/build/Release-iphoneos/Demo.app"
+          if [ ! -d "$DEMO_APP_PATH" ]; then
+            DEMO_APP_PATH="$(find . -name 'Demo.app' -type d | head -n 1)"
+          fi
+          if [ -z "$DEMO_APP_PATH" ] || [ ! -d "$DEMO_APP_PATH" ]; then
+            echo "Error: Demo.app not found" >&2
+            exit 1
+          fi
+          rm -rf Payload Demo-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$DEMO_APP_PATH" Payload/Demo.app
+          zip -qry Demo-unsigned.ipa Payload
+
     artifacts:
       - Terminus-unsigned.ipa
+      - Demo-unsigned.ipa
