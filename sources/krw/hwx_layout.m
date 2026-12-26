@@ -478,14 +478,6 @@ BOOL KRWHWXResolveNativeReadLayout(
         }
     }
     qsort(inputs, inputCount, sizeof(*inputs), KRWHWXCompareInputMaps);
-    for (NSUInteger index = 1; index < inputCount; ++index) {
-        if (inputs[index - 1].prefixValue == inputs[index].prefixValue) {
-            free(inputs);
-            KRWHWXDestroyParsedImage(&image);
-            return KRWHWXFail(errorMessage,
-                              @"native read prefix order is ambiguous");
-        }
-    }
 
     NSUInteger matchCount = 0;
     KRWHWXNativeReadLayout candidate = {0};
