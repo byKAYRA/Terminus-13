@@ -23,6 +23,7 @@ jobs:
             -target Terminus \
             -configuration Release \
             -sdk iphoneos \
+            IPHONEOS_DEPLOYMENT_TARGET=26.5 \
             SYMROOT="$PWD/build" \
             OBJROOT="$PWD/build/Intermediates" \
             CODE_SIGNING_ALLOWED=NO \
