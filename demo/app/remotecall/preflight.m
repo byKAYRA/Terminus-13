@@ -74,12 +74,18 @@ static BOOL RCIsKernelPointer(uint64_t value) {
         (value & 0xffffff8000000000ULL) == 0xffffff8000000000ULL;
 }
 
+static const KRWRemoteCallOffsets *RCRemoteCallOffsetsForHost(void) {
+    NSString *machine = [RCSysctlString("hw.machine") lowercaseString];
+    if ([machine isEqualToString:@"iphone14,5"]) {
+        return &kKRWRemoteCallOffsets24B156_iPhone14_5;
+    }
+    return &kKRWRemoteCallOffsets24B156;
+}
+
 BOOL krw_remotecall_preflight_is_supported(void) {
-    // offsets_24b156.h is an iPad16,1 database, not a build-wide table.
-    // A build-only gate admitted iPhone12,1 and dereferenced the iPad allproc
-    // address after an otherwise successful H11 KRW proof.
-    return [[RCSysctlString("hw.machine") lowercaseString]
-                isEqualToString:@"ipad16,1"] &&
+    NSString *machine = [RCSysctlString("hw.machine") lowercaseString];
+    return ([machine isEqualToString:@"ipad16,1"] ||
+            [machine isEqualToString:@"iphone14,5"]) &&
            [RCSysctlString("kern.osversion") isEqualToString:@"24B156"];
 }
 
@@ -98,7 +104,7 @@ static uint64_t RCDecodeIPCEntryTable(uint64_t raw) {
 
 static BOOL RCReadIPCEntryTable(uint64_t space, uint64_t *tableOut,
                                 NSError **error) {
-    const KRWRemoteCallOffsets *o = &kKRWRemoteCallOffsets24B156;
+    const KRWRemoteCallOffsets *o = RCRemoteCallOffsetsForHost();
     uint64_t rawTable = 0;
     if (!RCRead64(space + o->ipc_space_table, &rawTable, error,
                   @"ipc_space.is_table")) return NO;
@@ -115,7 +121,7 @@ static BOOL RCReadIPCEntryTable(uint64_t space, uint64_t *tableOut,
 static BOOL RCResolvePort(uint64_t table, mach_port_name_t name,
                           uint64_t *kobject, NSError **error,
                           krw_log_block_t logger, NSString *label) {
-    const KRWRemoteCallOffsets *o = &kKRWRemoteCallOffsets24B156;
+    const KRWRemoteCallOffsets *o = RCRemoteCallOffsetsForHost();
     uint64_t index = (uint64_t)name >> 8;
     if (index > (UINT64_MAX - table) / o->ipc_entry_size) {
         return RCFail(error, 21, @"IPC entry index overflow");
@@ -151,7 +157,7 @@ static BOOL RCResolvePort(uint64_t table, mach_port_name_t name,
 static BOOL RCFindProcAtHead(uint64_t headAddress, pid_t wanted,
                              uint64_t *found, NSError **error,
                              krw_log_block_t logger) {
-    const KRWRemoteCallOffsets *o = &kKRWRemoteCallOffsets24B156;
+    const KRWRemoteCallOffsets *o = RCRemoteCallOffsetsForHost();
     uint64_t raw = 0;
     if (!RCRead64(headAddress, &raw, error, @"allproc.lh_first")) return NO;
     uint64_t proc = RCCanonicalize39(raw);
@@ -176,7 +182,7 @@ static BOOL RCFindProcAtHead(uint64_t headAddress, pid_t wanted,
 
 static BOOL RCTaskForProc(uint64_t proc, uint64_t *procRO, uint64_t *task,
                           NSError **error) {
-    const KRWRemoteCallOffsets *o = &kKRWRemoteCallOffsets24B156;
+    const KRWRemoteCallOffsets *o = RCRemoteCallOffsetsForHost();
     uint64_t raw = 0;
     if (!RCRead64(proc + o->proc_proc_ro, &raw, error,
                   @"proc.p_proc_ro")) return NO;
@@ -203,7 +209,7 @@ BOOL krw_remotecall_preflight(KRWRemoteCallObjects *objects,
         return RCFail(error, 2, @"KRW is not initialized");
     }
 
-    const KRWRemoteCallOffsets *o = &kKRWRemoteCallOffsets24B156;
+    const KRWRemoteCallOffsets *o = RCRemoteCallOffsetsForHost();
     KRWInfo info = krw_info();
     KRWRemoteCallObjects result = {0};
     RCLog(logger, @"RC PREFLIGHT begin slide=0x%016llx", info.kernelSlide);

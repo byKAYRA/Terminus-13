@@ -75,4 +75,35 @@ static const KRWRemoteCallOffsets kKRWRemoteCallOffsets24B156 = {
     .ipc_entry_size = 0x18,
 };
 
+static const KRWRemoteCallOffsets kKRWRemoteCallOffsets24B156_iPhone14_5 = {
+    .allproc = 0xfffffff00adb4640ULL,
+    .kernproc = 0xfffffff007c6f250ULL,
+
+    .proc_list_next = 0x0,
+    .proc_list_prev = 0x8,
+    .proc_proc_ro = 0x18,
+    .proc_pid = 0x60,
+    .proc_ro_task = 0x8,
+
+    .task_map = 0x28,
+    .task_threads = 0x50,
+    .task_itk_space = 0x310,
+    .task_bsd_info_ro = 0x318,
+    .task_exc_guard = 0x614,
+
+    .thread_task_threads = 0x400,
+    .thread_t_tro = 0x410,
+    .thread_options = 0xc8,
+    .thread_ast = 0x42c,
+    .thread_mutex = 0x430,
+    .thread_mach_exc_info = 0x3b0,
+    .thread_ro_proc = 0x18,
+    .thread_ro_task = 0x28,
+
+    .ipc_space_table = 0x48,
+    .ipc_entry_object = 0x0,
+    .ipc_port_kobject = 0x50,
+    .ipc_entry_size = 0x18,
+};
+
 #endif

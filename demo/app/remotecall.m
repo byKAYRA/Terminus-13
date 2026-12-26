@@ -959,14 +959,26 @@ static uint64_t rc_stack_saved_state(uint64_t thread)
 // tro.  The frame is found by its saved return address; with
 // fp = sp+0x60 the spill sits at fp-0x48.
 #define RC_LR_AFTER_MTX_LOCK 0xfffffff00a16538cULL
+#define RC_LR_AFTER_MTX_LOCK_IPHONE14_5 0xfffffff00a23e85cULL
 #define RC_MTX_X27_SPILL_FROM_FP (-0x48)
+
+static uint64_t rc_lr_after_mtx_lock(void)
+{
+    char buf[64] = {0};
+    size_t sz = sizeof(buf);
+    if (sysctlbyname("hw.machine", buf, &sz, NULL, 0) == 0 &&
+        strcmp(buf, "iPhone14,5") == 0) {
+        return RC_LR_AFTER_MTX_LOCK_IPHONE14_5;
+    }
+    return RC_LR_AFTER_MTX_LOCK;
+}
 
 static uint64_t rc_find_spilled_tro(uint64_t kstack)
 {
     uint64_t fp = rc64_safe(kstack + 0x50);
     uint64_t sp = rc64_safe(kstack + 0x60);
     uint64_t slide = gSystemInfo.kernelConstant.slide;
-    uint64_t wantLr = RC_LR_AFTER_MTX_LOCK + slide;
+    uint64_t wantLr = rc_lr_after_mtx_lock() + slide;
     NSLog(@"[rc] install: saved fp=%#llx sp=%#llx slide=%#llx wantLr=%#llx",
           fp, sp, slide, wantLr);
     for (int i = 0; i < 20; i++) {

@@ -1,4 +1,13 @@
 #import "rc_compat.h"
+#import <sys/sysctl.h>
+
+static NSString *RCCompatMachine(void)
+{
+    char buf[64] = {0};
+    size_t sz = sizeof(buf);
+    if (sysctlbyname("hw.machine", buf, &sz, NULL, 0) != 0) return @"";
+    return [NSString stringWithUTF8String:buf] ?: @"";
+}
 
 // 24B156 static address of allproc (kernel __DATA).  Runtime address is
 // static + slide.  Obtained from the XPF-resolved symbol table on device:
@@ -23,7 +32,10 @@ void rc_compat_init(uint64_t slide)
 {
     memset(&gSystemInfo, 0, sizeof(gSystemInfo));
     gSystemInfo.kernelConstant.slide = slide;
-    gSystemInfo.kernelSymbol.allproc = RC_ALLPROC_STATIC;
+    gSystemInfo.kernelSymbol.allproc =
+        [RCCompatMachine() isEqualToString:@"iPhone14,5"]
+            ? 0xfffffff00adb4640ULL
+            : RC_ALLPROC_STATIC;
 
     // struct proc (24B156; task = proc + sizeof(proc) since iOS 16)
     gSystemInfo.kernelStruct.proc.pid = 0x60;
