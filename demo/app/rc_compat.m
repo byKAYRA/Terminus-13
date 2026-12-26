@@ -45,7 +45,8 @@ void rc_compat_init(uint64_t slide)
     gSystemInfo.kernelStruct.task.itk_space = 0x310;
     gSystemInfo.kernelStruct.task.map = 0x28;
     gSystemInfo.kernelStruct.task.threads = 0x50;
-    gSystemInfo.kernelStruct.task.exc_guard = 0x5ec;
+    gSystemInfo.kernelStruct.task.exc_guard =
+        [RCCompatMachine() isEqualToString:@"iPhone14,5"] ? 0x614 : 0x5ec;
 
     // struct _vm_map / pmap
     gSystemInfo.kernelStruct.vm_map.pmap = 0x58;
