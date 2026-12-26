@@ -13,6 +13,42 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Show Xcode version and available SDKs
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | grep iphoneos || true
+
+      - name: Select Xcode with iOS 27 SDK
+        run: |
+          # Prefer an Xcode that ships the iOS 27 SDK (needed for iOS 27.0-27.2.1 targets)
+          SELECTED=""
+          for XCODE in $(find /Applications -maxdepth 1 -name 'Xcode*.app' -type d); do
+            MAX_SDK=$("$XCODE/Contents/Developer/usr/bin/xcodebuild" -showsdks 2>/dev/null \
+              | grep iphoneos | awk '{print $NF}' | sort -V | tail -1)
+            if echo "$MAX_SDK" | grep -qE '^27(\.|$)'; then
+              SELECTED="$XCODE"
+              break
+            fi
+          done
+          if [ -z "$SELECTED" ]; then
+            echo "::warning::No Xcode with iOS 27 SDK found; falling back to default Xcode"
+            SELECTED="/Applications/Xcode.app"
+          fi
+          echo "SELECTED_XCODE=$SELECTED" >> "$GITHUB_ENV"
+          sudo xcode-select -s "$SELECTED/Contents/Developer"
+          echo "Using Xcode: $SELECTED"
+          "$SELECTED/Contents/Developer/usr/bin/xcodebuild" -version
+
+      - name: Cache DerivedData
+        uses: actions/cache@v4
+        with:
+          path: |
+            build
+            ~/Library/Developer/Xcode/DerivedData
+          key: terminus-ipa-${{ runner.os }}-${{ hashFiles('**/project.pbxproj') }}
+          restore-keys: |
+            terminus-ipa-${{ runner.os }}-
+
       - name: Run static audit
         run: python3 tests/audit_static.py
 
@@ -21,6 +57,21 @@ jobs:
           xcodebuild \
             -project Terminus.xcodeproj \
             -target Terminus \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            ARCHS=arm64e \
+            build
+
+      - name: Build Demo.app (unsigned Release)
+        run: |
+          xcodebuild \
+            -project demo/Demo.xcodeproj \
+            -target Demo \
             -configuration Release \
             -sdk iphoneos \
             CODE_SIGNING_ALLOWED=NO \
