@@ -555,8 +555,7 @@ static BOOL Write64(NSMutableData *data, NSUInteger offset, uint64_t value) {
 
 static BOOL UsesH12NativeReadCarrier(const KRWTargetProfile *profile) {
     return profile && profile->readTemplate &&
-        (strcmp(profile->readTemplate, "read_h12_template") == 0 ||
-         strcmp(profile->readTemplate, "read_s5_template") == 0);
+        strcmp(profile->readTemplate, "read_h12_template") == 0;
 }
 
 static BOOL H12NativeReadCarrierMatchesProfile(
@@ -2475,7 +2474,9 @@ static void KSLideLogToContext(void *opaque, const char *message) {
                          _profile->hwxCPUSubtype == 5) &&
         _profile->zeroMapCount == 1 && !result.exceptionRaised &&
         result.loaded && result.programHandle != 0 &&
-        result.numInputs == 8 && result.numOutputs == 1 && !result.loadError;
+        (result.numInputs == 8 ||
+         (_profile->hwxCPUSubtype == 5 && result.numInputs == 10)) &&
+        result.numOutputs == 1 && !result.loadError;
     if (!h12Completed &&
         ![self expectedFailResult:result op:@"zero64" error:error]) return NO;
     if (loadResult) *loadResult = result;
