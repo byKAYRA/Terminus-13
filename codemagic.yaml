@@ -27,6 +27,19 @@ workflows:
             PROVISIONING_PROFILE_SPECIFIER="" \
             ARCHS=arm64e \
             build
+      - name: Ad-hoc sign Terminus.app with ANE entitlements
+        script: |
+          set -euo pipefail
+          APP_PATH="build/Build/Products/Release-iphoneos/Terminus.app"
+          ENT="$CM_BUILD_DIR/src/Terminus.entitlements"
+          [ -f "$ENT" ] || { echo "entitlements file missing: $ENT" >&2; exit 1; }
+          codesign -f -s - --entitlements "$ENT" "$APP_PATH"
+          codesign -d --entitlements :- "$APP_PATH" > /tmp/ent.plist
+          cat /tmp/ent.plist
+          for k in com.apple.aned.private.allow com.apple.aned.private.ANEAccess.allow; do
+            grep -q "$k" /tmp/ent.plist || { echo "MISSING $k" >&2; exit 1; }
+          done
+
       - name: Build Demo.app (unsigned Release)
         script: |
           xcodebuild \
