@@ -22,8 +22,9 @@ jobs:
             -project Terminus.xcodeproj \
             -target Terminus \
             -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
+            -sdk iphoneos \
+            SYMROOT="$PWD/build" \
+            OBJROOT="$PWD/build/Intermediates" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
