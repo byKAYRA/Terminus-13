@@ -16,8 +16,8 @@
     "bulk_read_ack_control_base": "0xfffffff00ad2c118",
     "bulk_read_ack_data_base": "0xfffffff00adba7f0",
     "pid_hash_descriptor": "0xfffffff00adf42d8",
-    "aperture_count_pointer": "0xfffffff007c6f6d0",
-    "aperture_table_pointer": "0xfffffff007c6f6d8",
+    "aperture_count_pointer": "0xfffffff007c6f678",
+    "aperture_table_pointer": "0xfffffff007c6f680",
     "socket_debug": "0xfffffff00adb4478"
   },
   "ane_interface": "com.apple.driver.AppleH11ANEInterface",

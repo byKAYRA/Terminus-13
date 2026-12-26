@@ -220,9 +220,9 @@ static const KRWSocketTarget kSocketTargets[] = {
      0xfffffff007c631b8ULL, 0xfffffff007c631c0ULL,
      0xfffffff00acc0038ULL},
     // SE references: proc_find at 0xfffffff00a744608, physical lookup at
-    // 0xfffffff00aa632e8/0xfffffff00aa632fc, and sbappendstream.
+    // 0xfffffff00aa63220/0xfffffff00aa63234, and sbappendstream.
     {"iphone14,5-24B156", 0xfffffff00adf42d8ULL,
-     0xfffffff007c6f6d0ULL, 0xfffffff007c6f6d8ULL,
+     0xfffffff007c6f678ULL, 0xfffffff007c6f680ULL,
      0xfffffff00adb4478ULL},
 };
 
