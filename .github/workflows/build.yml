@@ -1,0 +1,53 @@
+name: Build Terminus IPA
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run static audit
+        run: python3 tests/audit_static.py
+
+      - name: Build Terminus.app (unsigned Release)
+        run: |
+          xcodebuild \
+            -project Terminus.xcodeproj \
+            -target Terminus \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package Terminus-unsigned.ipa
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/Terminus.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH="$(find build -name 'Terminus.app' -type d | head -n 1)"
+          fi
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "Error: Terminus.app not found in build/" >&2
+            exit 1
+          fi
+          rm -rf Payload Terminus-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/Terminus.app
+          zip -qry Terminus-unsigned.ipa Payload
+
+      - name: Upload Terminus-unsigned.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terminus-unsigned.ipa
+          path: Terminus-unsigned.ipa
+          if-no-files-found: error
