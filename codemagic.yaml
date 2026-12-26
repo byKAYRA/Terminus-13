@@ -1,18 +1,47 @@
+# Terminus — unsigned IPA hattı, ad-hoc imzalı.
+#
+# Neden ad-hoc: ANE private API'leri com.apple.aned.private.* entitlement'ları ister.
+# Bu anahtarlar hiçbir geliştirici profilinde yok, bu yüzden sertifikalı imza
+# (0xe8008016 invalid entitlements) ise yaramaz. Ad-hoc imza ne sertifika ne
+# profil ister; entitlement'ları binary'nin içine gömer ve TrollStore bunları
+# koruyarak kurar. Çıktı hala "unsigned IPA"dır: TrollStore dışında bir araca
+# verirsen arac yeniden imzalar ve anahtarları düştürür.
+#
+# Gereksinim: src/Terminus.entitlements dosyası repoda olmalı.
+
 workflows:
   build-unsigned-ipa:
     name: Build Terminus Unsigned IPA
     max_build_duration: 120
     instance_type: mac_mini_m2
     environment:
+      # iOS 27 SDK taşıyan Xcode'a sabitlemek daha güvenli.
       xcode: latest
     scripts:
       - name: Show Xcode version and SDKs
         script: |
           xcodebuild -version
           xcodebuild -showsdks | grep iphoneos || true
+
+      - name: Preflight — entitlements dosyasını doğrula
+        script: |
+          set -euo pipefail
+          ENT="$CM_BUILD_DIR/src/Terminus.entitlements"
+          [ -f "$ENT" ] || { echo "HATA: $ENT yok" >&2; exit 1; }
+          plutil -lint "$ENT"
+          for k in \
+            com.apple.aned.private.allow \
+            com.apple.aned.private.ANEAccess.allow
+          do
+            grep -q "$k" "$ENT" || { echo "HATA: $k eksik" >&2; exit 1; }
+          done
+          echo "entitlements preflight OK"
+          cat "$ENT"
+
       - name: Run static audit
         script: |
           python3 tests/audit_static.py
+
       - name: Build Terminus.app (unsigned Release)
         script: |
           xcodebuild \
@@ -27,18 +56,6 @@ workflows:
             PROVISIONING_PROFILE_SPECIFIER="" \
             ARCHS=arm64e \
             build
-      - name: Ad-hoc sign Terminus.app with ANE entitlements
-        script: |
-          set -euo pipefail
-          APP_PATH="build/Build/Products/Release-iphoneos/Terminus.app"
-          ENT="$CM_BUILD_DIR/src/Terminus.entitlements"
-          [ -f "$ENT" ] || { echo "entitlements file missing: $ENT" >&2; exit 1; }
-          codesign -f -s - --entitlements "$ENT" "$APP_PATH"
-          codesign -d --entitlements :- "$APP_PATH" > /tmp/ent.plist
-          cat /tmp/ent.plist
-          for k in com.apple.aned.private.allow com.apple.aned.private.ANEAccess.allow; do
-            grep -q "$k" /tmp/ent.plist || { echo "MISSING $k" >&2; exit 1; }
-          done
 
       - name: Build Demo.app (unsigned Release)
         script: |
@@ -54,8 +71,45 @@ workflows:
             PROVISIONING_PROFILE_SPECIFIER="" \
             ARCHS=arm64e \
             build
+
+      - name: Ad-hoc imzala + doğrula
+        script: |
+          set -euo pipefail
+          ENT="$CM_BUILD_DIR/src/Terminus.entitlements"
+          APP_PATH="build/Build/Products/Release-iphoneos/Terminus.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH="$(find build -name 'Terminus.app' -type d | head -n 1)"
+          fi
+          [ -n "$APP_PATH" ] && [ -d "$APP_PATH" ] || { echo "HATA: Terminus.app yok" >&2; exit 1; }
+
+          BIN="$APP_PATH/Terminus"
+
+          # arm64e şartı: arm64'e düşerse arm64e kernel adresleri uyuşmaz.
+          lipo -info "$BIN"
+          lipo -info "$BIN" | grep -q arm64e || { echo "HATA: arm64e dilimi yok" >&2; exit 1; }
+
+          # Ad-hoc imza: -s - => signer yok. -f varsa eski imzayı ezer.
+          codesign -f -s - --entitlements "$ENT" "$APP_PATH"
+
+          # İmzayı ve entitlement'ları geri oku.
+          codesign -dv "$APP_PATH" 2>&1 | tee /tmp/sig.txt
+          grep -q 'adhoc' /tmp/sig.txt || { echo "HATA: imza ad-hoc değil" >&2; exit 1; }
+
+          codesign -d --entitlements :- "$APP_PATH" > /tmp/ent.plist 2>/dev/null
+          cat /tmp/ent.plist
+          for k in \
+            com.apple.aned.private.allow \
+            com.apple.aned.private.ANEAccess.allow
+          do
+            grep -q "$k" /tmp/ent.plist || { echo "HATA: imzada $k yok" >&2; exit 1; }
+          done
+
+          codesign --verify --strict "$APP_PATH"
+          echo "ad-hoc imza + entitlement doğrulama OK"
+
       - name: Package Terminus-unsigned.ipa
         script: |
+          set -euo pipefail
           APP_PATH="build/Build/Products/Release-iphoneos/Terminus.app"
           if [ ! -d "$APP_PATH" ]; then
             APP_PATH="$(find build -name 'Terminus.app' -type d | head -n 1)"
@@ -67,6 +121,13 @@ workflows:
           rm -rf Payload Terminus-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/Terminus.app
+
+          # Paketledikten sonra son kontrol: kopyada da imza yerinde mi.
+          codesign -d --entitlements :- Payload/Terminus.app > /tmp/ent-final.plist 2>/dev/null
+          grep -q 'com.apple.aned.private.allow' /tmp/ent-final.plist \
+            || { echo "HATA: IPA içindeki imzada entitlement yok" >&2; exit 1; }
+
           zip -qry Terminus-unsigned.ipa Payload
+
     artifacts:
       - Terminus-unsigned.ipa
