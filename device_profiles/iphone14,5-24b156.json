@@ -9,11 +9,11 @@
     "text_exec_probe_size": "0x100000",
     "trace_ring_base": "0xfffffff00af4cdd0",
     "trace_ring_counter": "0xfffffff00af64dd0",
-    "scratch_base": "0xfffffff00af61dd0",
+    "scratch_base": "0xfffffff00adfc000",
     "scratch_size": "0x3000",
     "bulk_read_control_base": "0xfffffff00ad2c1e0",
     "bulk_read_data_base": "0xfffffff00adba8ec",
-    "bulk_read_ack_control_base": "0xfffffff00ad2c178",
+    "bulk_read_ack_control_base": "0xfffffff00ad2c118",
     "bulk_read_ack_data_base": "0xfffffff00adba7f0",
     "pid_hash_descriptor": "0xfffffff00adf42d8",
     "aperture_count_pointer": "0xfffffff007c6f6d0",
@@ -27,7 +27,7 @@
     "graphics_data_size": "0x1ca48",
     "host_stats_signature": "0xfffffff00a234d24",
     "host_stats_variant": "umull",
-    "hwx_cpu_subtype": 3,
+    "hwx_cpu_subtype": 5,
     "read_context_planes": [251, 252],
     "read_plane_derivation": "inner SP+0xd0+0x2c+plane*4; cross inner frame 0x2b0 to consumer saved x27 at outer SP+0x1f8 and x19 at outer SP+0x238",
     "read_sink_planes": [235, 236],
@@ -43,8 +43,8 @@
   "status": "candidate",
   "templates": [
     {
-      "name": "read_h12_template",
-      "sha256": "d877368e572f5f2fb95f4a4597ad199b2cae84e4f7d574418e3272fc045bd20b",
+      "name": "read_s5_template",
+      "sha256": "ef3ebb89ef0c1b8b6cbd6abbe72ec41566f9999e97697b9d76639006173b27c5",
       "size": 65536
     },
     {
@@ -58,8 +58,8 @@
       "size": 81920
     },
     {
-      "name": "zero_h12_template",
-      "sha256": "f2bd0dbb4838a10763c8ba381cbedc551528b7c7dc40f285e0e1fd6e2fad16dc",
+      "name": "zero_s5_template",
+      "sha256": "6b0c943a9b5549ab0fc09b2e74ced549f70cb5cbee89050a6475ea4dada0c8fc",
       "size": 65536
     }
   ],

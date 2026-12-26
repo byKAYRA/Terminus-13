@@ -540,12 +540,12 @@ static const KRWTargetProfile kProfiles[] = {
             KRWCapabilityBootKCWrite |
             KRWCapabilityUnalignedBufferIO |
             KRWCapabilityExactRelayRestore |
-            KRWCapabilityTransientZeroWrite |
             KRWCapabilityArbitraryMappedRead |
             KRWCapabilityArbitraryMappedWrite |
             KRWCapabilityCrossQwordIO |
             KRWCapabilityCrossPageIO |
             KRWCapabilityNeighborPreserving |
+            KRWCapabilityNoTargetZero |
             KRWCapabilityPersistentLifecycle,
         // Verified against live iPhone14,5/24B156 device (2026-12-26):
         //   KASLR slide = 0x2ab94000, kernel load base = 0xfffffff031ba0000
@@ -555,7 +555,7 @@ static const KRWTargetProfile kProfiles[] = {
         .imageSize = 0x3f80000ULL,
         .traceRingBase = 0xfffffff00af4cdd0ULL,
         .traceRingCounter = 0xfffffff00af64dd0ULL,
-        .scratchBase = 0xfffffff00adf9000ULL,
+        .scratchBase = 0xfffffff00adfc000ULL,
         .scratchSize = 0x3000ULL,
         .textExecBase = 0xfffffff00a1ec000ULL,
         .textExecProbeSize = 0x100000ULL,
@@ -566,18 +566,18 @@ static const KRWTargetProfile kProfiles[] = {
         .bulkReadDataBase = 0xfffffff00adba8ecULL,
         .bulkReadFlavor = 3,
         .bulkReadCount = 4,
-        .bulkReadAckControlBase = 0xfffffff00ad2c178ULL,
+        .bulkReadAckControlBase = 0xfffffff00ad2c118ULL,
         .bulkReadAckDataBase = 0xfffffff00adba7f0ULL,
         .bulkReadAckFlavor = 5,
         .bulkReadAckCount = 12,
         .readPostObjectLinkOffset = 0,
         .readSinkLowPlane = 235,
         .readSinkHighPlane = 236,
-        .hwxCPUSubtype = 3,
-        .readTemplate = "read_h12_template",
+        .hwxCPUSubtype = 5,
+        .readTemplate = "read_s5_template",
         .readTemplateSize = 65536,
         .readTemplateSHA256 =
-            "d877368e572f5f2fb95f4a4597ad199b2cae84e4f7d574418e3272fc045bd20b",
+            "ef3ebb89ef0c1b8b6cbd6abbe72ec41566f9999e97697b9d76639006173b27c5",
         .writeTemplate = "write_max_template",
         .writeTemplateSize = 81920,
         .writeTemplateSHA256 =
@@ -589,10 +589,10 @@ static const KRWTargetProfile kProfiles[] = {
         .exactWriteTemplateSize = 81920,
         .exactWriteTemplateSHA256 =
             "8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
-        .zeroTemplate = "zero_h12_template",
+        .zeroTemplate = "zero_s5_template",
         .zeroTemplateSize = 65536,
         .zeroTemplateSHA256 =
-            "f2bd0dbb4838a10763c8ba381cbedc551528b7c7dc40f285e0e1fd6e2fad16dc",
+            "6b0c943a9b5549ab0fc09b2e74ced549f70cb5cbee89050a6475ea4dada0c8fc",
         .zeroMapCount = 1,
     },
 };
