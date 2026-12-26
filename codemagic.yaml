@@ -26,7 +26,7 @@ workflows:
       - name: Preflight — entitlements dosyasını doğrula
         script: |
           set -euo pipefail
-          ENT="$CM_BUILD_DIR/src/Terminus.entitlements"
+          ENT="$CM_BUILD_DIR/Terminus.entitlements"
           [ -f "$ENT" ] || { echo "HATA: $ENT yok" >&2; exit 1; }
           plutil -lint "$ENT"
           for k in \
@@ -75,7 +75,7 @@ workflows:
       - name: Ad-hoc imzala + doğrula
         script: |
           set -euo pipefail
-          ENT="$CM_BUILD_DIR/src/Terminus.entitlements"
+          ENT="$CM_BUILD_DIR/Terminus.entitlements"
           APP_PATH="build/Build/Products/Release-iphoneos/Terminus.app"
           if [ ! -d "$APP_PATH" ]; then
             APP_PATH="$(find build -name 'Terminus.app' -type d | head -n 1)"
