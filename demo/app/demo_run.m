@@ -206,7 +206,8 @@ void RemoteCallRun(void (^phase)(DemoPhase))
 
         DemoLogSetDiskWriteEnabled(NO);
         BOOL x1RemoteCall = target == RCDemoTargetDuo24A94425 ||
-            target == RCDemoTargetX1Phone24A446;
+            target == RCDemoTargetX1Phone24A446 ||
+            target == RCDemoTargetDuo24B156Phone14_5;
         BOOL passed = x1RemoteCall ? RunDuo(report) :
             RunLegacy(info, report);
         DemoLogSetDiskWriteEnabled(YES);
