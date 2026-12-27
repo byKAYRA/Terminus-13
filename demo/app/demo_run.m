@@ -7,12 +7,15 @@
 #import "rc_compat.h"
 #import "remotecall.h"
 
-static void DemoLog(NSString *line)
+void DemoLogLine(NSString *line)
 {
     NSLog(@"[Demo] %@", line);
     static NSFileHandle *handle;
     static dispatch_once_t once;
+    static dispatch_queue_t logQueue;
     dispatch_once(&once, ^{
+        logQueue = dispatch_queue_create("com.terminus.demo.log",
+                                         DISPATCH_QUEUE_SERIAL);
         NSString *path = [NSHomeDirectory()
             stringByAppendingPathComponent:@"Documents/Demo.log"];
         [NSFileManager.defaultManager createFileAtPath:path
@@ -24,10 +27,18 @@ static void DemoLog(NSString *line)
 
     NSData *data = [[line stringByAppendingString:@"\n"]
         dataUsingEncoding:NSUTF8StringEncoding];
-    @try {
-        [handle writeData:data];
-    } @catch (__unused NSException *exception) {
-    }
+    dispatch_sync(logQueue, ^{
+        @try {
+            [handle writeData:data];
+            [handle synchronizeFile];
+        } @catch (__unused NSException *exception) {
+        }
+    });
+}
+
+static void DemoLog(NSString *line)
+{
+    DemoLogLine(line);
 }
 
 static void ReportRemoteCallStage(void (^report)(DemoPhase), NSInteger stage)
