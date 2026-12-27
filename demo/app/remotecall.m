@@ -1328,9 +1328,9 @@ static BOOL rc_install_actions(uint64_t targetThread, uint64_t targetTro,
     BOOL patched = NO;
     if (needle) {
         patched = rc_patch_slot(slot, dummyTro, targetTro);
-        NSLog(@"[rc] install: slot after patch=%#llx", rc64_safe(slot));
+        RCFileLog(@"[rc] install: slot after patch=%#llx", rc64_safe(slot));
     } else {
-        NSLog(@"[rc] install: needle not on stack, skipping patch");
+        RCFileLog(@"[rc] install: needle not on stack, skipping patch");
     }
     RCFileLog(@"[rc] install: patched=%d", patched);
 

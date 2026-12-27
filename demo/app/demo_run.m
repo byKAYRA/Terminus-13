@@ -7,15 +7,25 @@
 #import "rc_compat.h"
 #import "remotecall.h"
 
-void DemoLogLine(NSString *line)
+static NSMutableArray<NSString *> *gDemoBufferedLines;
+static BOOL gDemoDiskWriteEnabled = YES;
+
+static dispatch_queue_t DemoLogQueue(void)
 {
-    NSLog(@"[Demo] %@", line);
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        queue = dispatch_queue_create("com.terminus.demo.log",
+                                      DISPATCH_QUEUE_SERIAL);
+    });
+    return queue;
+}
+
+static NSFileHandle *DemoLogHandle(void)
+{
     static NSFileHandle *handle;
     static dispatch_once_t once;
-    static dispatch_queue_t logQueue;
     dispatch_once(&once, ^{
-        logQueue = dispatch_queue_create("com.terminus.demo.log",
-                                         DISPATCH_QUEUE_SERIAL);
         NSString *path = [NSHomeDirectory()
             stringByAppendingPathComponent:@"Documents/Demo.log"];
         [NSFileManager.defaultManager createFileAtPath:path
@@ -24,13 +34,54 @@ void DemoLogLine(NSString *line)
         handle = [NSFileHandle fileHandleForWritingAtPath:path];
         [handle seekToEndOfFile];
     });
+    return handle;
+}
 
-    NSData *data = [[line stringByAppendingString:@"\n"]
-        dataUsingEncoding:NSUTF8StringEncoding];
-    dispatch_sync(logQueue, ^{
+void DemoLogSetDiskWriteEnabled(BOOL enabled)
+{
+    dispatch_sync(DemoLogQueue(), ^{
+        gDemoDiskWriteEnabled = enabled;
+    });
+}
+
+void DemoLogFlush(void)
+{
+    dispatch_sync(DemoLogQueue(), ^{
+        NSFileHandle *handle = DemoLogHandle();
+        if (gDemoBufferedLines.count > 0 && handle) {
+            NSString *joined = [[gDemoBufferedLines componentsJoinedByString:@"\n"]
+                stringByAppendingString:@"\n"];
+            NSData *data = [joined dataUsingEncoding:NSUTF8StringEncoding];
+            @try {
+                [handle writeData:data];
+            } @catch (__unused NSException *exception) {
+            }
+            [gDemoBufferedLines removeAllObjects];
+        }
+        @try {
+            [handle synchronizeFile];
+        } @catch (__unused NSException *exception) {
+        }
+    });
+}
+
+void DemoLogLine(NSString *line)
+{
+    if (!line) return;
+    dispatch_sync(DemoLogQueue(), ^{
+        if (!gDemoDiskWriteEnabled) {
+            if (!gDemoBufferedLines) {
+                gDemoBufferedLines = [NSMutableArray array];
+            }
+            [gDemoBufferedLines addObject:line];
+            return;
+        }
+        NSLog(@"[Demo] %@", line);
+        NSFileHandle *handle = DemoLogHandle();
+        NSData *data = [[line stringByAppendingString:@"\n"]
+            dataUsingEncoding:NSUTF8StringEncoding];
         @try {
             [handle writeData:data];
-            [handle synchronizeFile];
         } @catch (__unused NSException *exception) {
         }
     });
@@ -151,11 +202,15 @@ void RemoteCallRun(void (^phase)(DemoPhase))
         KRWInfo info = krw_info();
         DemoLog([NSString stringWithFormat:@"krw ready slide=%#llx base=%#llx",
             info.kernelSlide, info.kernelBase]);
+        DemoLogFlush();
 
+        DemoLogSetDiskWriteEnabled(NO);
         BOOL x1RemoteCall = target == RCDemoTargetDuo24A94425 ||
             target == RCDemoTargetX1Phone24A446;
         BOOL passed = x1RemoteCall ? RunDuo(report) :
             RunLegacy(info, report);
+        DemoLogSetDiskWriteEnabled(YES);
+        DemoLogFlush();
         if (!x1RemoteCall || !passed) {
             krw_deinit();
         }

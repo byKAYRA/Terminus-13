@@ -7,5 +7,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Returns 0 on success.
 int rc_run(void (^ _Nullable progress)(NSInteger stage));
 void DemoLogLine(NSString *line);
+void DemoLogSetDiskWriteEnabled(BOOL enabled);
+void DemoLogFlush(void);
 
 NS_ASSUME_NONNULL_END
