@@ -205,6 +205,43 @@ int frankiesl0p_rc_exctest(void)
 #import <mach-o/getsect.h>
 #import "krw.h"
 
+static void RCFileLog(NSString *format, ...) NS_FORMAT_FUNCTION(1, 2);
+static void RCFileLog(NSString *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    NSString *line = [[NSString alloc] initWithFormat:format arguments:args];
+    va_end(args);
+    NSLog(@"%@", line);
+
+    static NSFileHandle *handle;
+    static dispatch_once_t once;
+    static dispatch_queue_t logQueue;
+    dispatch_once(&once, ^{
+        logQueue = dispatch_queue_create("com.terminus.rc.filelog",
+                                         DISPATCH_QUEUE_SERIAL);
+        NSString *path = [NSHomeDirectory()
+            stringByAppendingPathComponent:@"Documents/Demo.log"];
+        if (![NSFileManager.defaultManager fileExistsAtPath:path]) {
+            [NSFileManager.defaultManager createFileAtPath:path
+                                                  contents:nil
+                                                attributes:nil];
+        }
+        handle = [NSFileHandle fileHandleForWritingAtPath:path];
+        [handle seekToEndOfFile];
+    });
+    if (!handle) return;
+    NSData *data = [[line stringByAppendingString:@"\n"]
+        dataUsingEncoding:NSUTF8StringEncoding];
+    dispatch_sync(logQueue, ^{
+        @try {
+            [handle writeData:data];
+            [handle synchronizeFile];
+        } @catch (__unused NSException *exception) {
+        }
+    });
+}
+
 #define RC_THREAD_MAX 64
 
 static BOOL rc_is_iphone14_5(void)
@@ -900,6 +937,8 @@ static uint64_t rc_proc_by_name_once(const char *name)
               allproc, slide, allproc - slide);
     }
     pid_t wantPid = rc_sysctl_pid_for_name(name);
+    RCFileLog(@"[rc] proc: lookup %s wantPid=%d allproc=%#llx", name,
+              (int)wantPid, allproc);
     uint64_t pidOff = koffsetof(proc, pid) ? koffsetof(proc, pid) : 0x60;
     uint64_t cur = kread_ptr(allproc);
     for (int i = 0; cur && i < 2048; i++) {
@@ -1391,8 +1430,13 @@ static BOOL rc_inject_guard(uint64_t thread, uint64_t task)
     // same pair thread_guard_violation uses.
     uint64_t osType = ((uint64_t)RC_EXC_GUARD_TYPE << 32) |
                       (uint64_t)RC_OS_REASON_GUARD;
-    int wo = krw_kmax64(thread + RC_THREAD_EXC_OSREASON, osType);
-    NSLog(@"[rc] guard: info w=%d/%d/%d reason=%u type=%u code=%#llx sub=%#llx",
+    KRWInfo kinfo = krw_info();
+    BOOL socketCarrier = (kinfo.primitiveReadSize == sizeof(uint64_t) &&
+                          kinfo.sourceGuardSize == 0);
+    int wo = socketCarrier
+        ? krw_kwrite64_exact(thread + RC_THREAD_EXC_OSREASON, osType)
+        : krw_kmax64(thread + RC_THREAD_EXC_OSREASON, osType);
+    RCFileLog(@"[rc] guard: info w=%d/%d/%d reason=%u type=%u code=%#llx sub=%#llx",
           wc, ws, wo, rc32_safe(thread + RC_THREAD_EXC_OSREASON),
           rc32_safe(thread + RC_THREAD_EXC_OSREASON + 4),
           rc64_safe(thread + RC_THREAD_EXC_CODE),
@@ -1543,12 +1587,17 @@ static BOOL rc_session_start(rc_session *s, uint64_t thread, uint64_t tro,
     // before any exception is armed, and on failure we abort with the target
     // untouched instead of delivering a guard we cannot answer.
     if (!rc_target_disable_user_jop(thread)) {
-        NSLog(@"[rc] session: target JOP disable failed; aborting before guard");
+        RCFileLog(@"[rc] session: target JOP disable failed; aborting before guard");
         return NO;
     }
+    RCFileLog(@"[rc] session: JOP disabled on thread=%#llx", thread);
     s->exPort = rc_create_exception_port();
     if (!s->exPort) return NO;
-    if (!rc_install_actions(thread, tro, s->exPort)) return NO;
+    if (!rc_install_actions(thread, tro, s->exPort)) {
+        RCFileLog(@"[rc] session: install_actions failed");
+        return NO;
+    }
+    RCFileLog(@"[rc] session: actions installed");
 
     uint64_t troTask = rc64_safe(tro + RC_TRO_TASK);
     uint64_t arr = rc64_safe(tro + RC_TRO_EXC_ACTIONS);
@@ -1566,11 +1615,18 @@ static BOOL rc_session_start(rc_session *s, uint64_t thread, uint64_t tro,
         }
     }
     if (!task) return NO;
-    if (!rc_inject_guard(thread, task)) return NO;
+    if (!rc_inject_guard(thread, task)) {
+        RCFileLog(@"[rc] session: inject_guard failed");
+        return NO;
+    }
+    RCFileLog(@"[rc] session: guard injected, waiting exception");
 
     rc_exception_message exc;
     // The AST fires on the thread's next return to userspace.
-    if (!rc_wait_exception(s->exPort, &exc, 10000)) return NO;
+    if (!rc_wait_exception(s->exPort, &exc, 10000)) {
+        RCFileLog(@"[rc] session: wait_exception timed out");
+        return NO;
+    }
     if (exc.exception != RC_EXC_GUARD_TYPE) {
         NSLog(@"[rc] session: unexpected exception %u", exc.exception);
         rc_reply(&exc, &exc.threadState);
@@ -2191,8 +2247,8 @@ int rc_run(void (^progress)(NSInteger stage))
         n = rc_task_threads2(task, threads, 16);
         thread = n > 0 ? threads[0] : 0;
         tro = thread ? rc_tro_of(thread) : 0;
-        NSLog(@"[rc] demo: proc=%#llx task=%#llx pid=%u threads=%d tro=%#llx",
-              proc, task, pid, n, tro);
+        RCFileLog(@"[rc] demo: proc=%#llx task=%#llx pid=%u threads=%d tro=%#llx",
+                  proc, task, pid, n, tro);
         if (n >= 1 && tro) {
             rc_store_sb_proc(proc, (int32_t)pid);
             break;
@@ -2278,10 +2334,12 @@ int rc_run(void (^progress)(NSInteger stage))
     NSLog(@"[rc] demo: table=%zu bytes spills=%d path=%s", len, spills, path);
 
     rc_session s;
+    RCFileLog(@"[rc] demo: starting session");
     if (!rc_session_start(&s, thread, tro, task)) {
-        NSLog(@"[rc] demo: session start failed");
+        RCFileLog(@"[rc] demo: session start failed");
         return -1;
     }
+    RCFileLog(@"[rc] demo: session started");
     if (progress) progress(1);
 
     // ---- phase 1: scratch buffer, planted strings, overlay window ----
